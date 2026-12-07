@@ -6,8 +6,11 @@ from polars.testing import assert_frame_equal
 
 from sim_utils import abo_compatibility
 from sim_utils import age_at_listing
+from sim_utils import center_number
+from sim_utils import center_rank
 from sim_utils import collapse_abo
 from sim_utils import haversine_NM
+from sim_utils import offer_number
 
 
 @pytest.mark.parametrize(
@@ -251,3 +254,243 @@ def test_age_at_listing(polars_frame_function):
 
     frame = frame.with_columns(age_at_listing().alias('Age at Listing'))
     assert_frame_equal(frame, expected)
+
+
+@pytest.mark.parametrize(
+    'polars_frame_function',
+    (
+        pl.DataFrame,
+        pl.LazyFrame,
+    ),
+)
+def test_center_number(polars_frame_function):
+
+    expected_data = (
+        # match_id, ptr_sequence_num, CAN_LISTING_CTR_CD, ptr_center_num
+
+        # Only one offer on the match
+        (1, 1, 'A', 1),
+
+        # Multiple offers pre-sorted
+        (2, 1, 'A', 1),
+        (2, 2, 'A', 1),
+        (2, 3, 'B', 2),
+        (2, 4, 'A', 2),
+        (2, 5, 'C', 3),
+
+        # Multiple offers not sorted
+        (3, 2, 'A', 1),
+        (3, 5, 'C', 3),
+        (3, 1, 'A', 1),
+        (3, 3, 'B', 2),
+        (3, 4, 'A', 2),
+
+        # Real example of something not working.
+        (1701717, 1, 'NYCP', 1),
+        (1701717, 2, 'PAUP', 2),
+        (1701717, 3, 'OKBC', 3),
+        (1701717, 4, 'TXMH', 4),
+        (1701717, 5, 'TXHI', 5),
+        (1701717, 6, 'TXHI', 5),
+    )
+    expected = polars_frame_function(
+        data=expected_data,
+        orient='row',
+        schema={
+            'match_id': pl.Int64,
+            'ptr_sequence_num': pl.Int64,
+            'CAN_LISTING_CTR_CD': pl.String,
+            'ptr_center_num': pl.UInt32,
+        },
+    )
+
+    data = (
+        # match_id, ptr_sequence_num, CAN_LISTING_CTR_CD
+
+        # Only one offer on the match
+        (1, 1, 'A'),
+
+        # Multiple offers pre-sorted
+        (2, 1, 'A'),
+        (2, 2, 'A'),
+        (2, 3, 'B'),
+        (2, 4, 'A'),
+        (2, 5, 'C'),
+
+        # Multiple offers not sorted
+        (3, 2, 'A'),
+        (3, 5, 'C'),
+        (3, 1, 'A'),
+        (3, 3, 'B'),
+        (3, 4, 'A'),
+
+        # Real example of something not working.
+        (1701717, 1, 'NYCP'),
+        (1701717, 2, 'PAUP'),
+        (1701717, 3, 'OKBC'),
+        (1701717, 4, 'TXMH'),
+        (1701717, 5, 'TXHI'),
+        (1701717, 6, 'TXHI'),
+
+    )
+    df = polars_frame_function(
+        data=data,
+        orient='row',
+        schema={
+            'match_id': pl.Int64,
+            'ptr_sequence_num': pl.Int64,
+            'CAN_LISTING_CTR_CD': pl.String,
+        },
+    ).with_columns(
+        center_number()
+        .alias('ptr_center_num'),
+    )
+    assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize(
+    'polars_frame_function',
+    (
+        pl.DataFrame,
+        pl.LazyFrame,
+    ),
+)
+def test_offer_number(polars_frame_function):
+
+    expected_data = (
+        # match_id, ptr_sequence_num, ptr_offer_num
+
+        # Only one offer on the match
+        (1, 5, 1),
+
+        # Multiple offers pre-sorted
+        (2, 3, 1),
+        (2, 4, 2),
+        (2, 7, 3),
+        (2, 10, 4),
+
+        # Multiple offers not sorted
+        (3, 7, 3),
+        (3, 3, 1),
+        (3, 10, 4),
+        (3, 4, 2),
+
+    )
+    expected = polars_frame_function(
+        data=expected_data,
+        orient='row',
+        schema={
+            'match_id': pl.Int64,
+            'ptr_sequence_num': pl.Int64,
+            'ptr_offer_num': pl.UInt32,
+        },
+    )
+
+    data = (
+        # match_id, ptr_sequence_num
+
+        # Only one offer on the match
+        (1, 5),
+
+        # Multiple offers pre-sorted
+        (2, 3),
+        (2, 4),
+        (2, 7),
+        (2, 10),
+
+        # Multiple offers not sorted
+        (3, 7),
+        (3, 3),
+        (3, 10),
+        (3, 4),
+
+    )
+    df = polars_frame_function(
+        data=data,
+        orient='row',
+        schema={
+            'match_id': pl.Int64,
+            'ptr_sequence_num': pl.Int64,
+        },
+    ).with_columns(
+        offer_number()
+        .alias('ptr_offer_num'),
+    )
+    assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize(
+    'polars_frame_function',
+    (
+        pl.DataFrame,
+        pl.LazyFrame,
+    ),
+)
+def test_center_rank(polars_frame_function):
+
+    expected_data = (
+        # match_id, ptr_sequence_num, CAN_LISTING_CTR_CD, ptr_center_rank
+
+        # Only one offer on the match
+        (1, 1, 'A', 1),
+
+        # Multiple offers pre-sorted
+        (2, 1, 'A', 1),
+        (2, 2, 'A', 2),
+        (2, 3, 'B', 1),
+        (2, 4, 'A', 3),
+        (2, 5, 'C', 1),
+
+        # Multiple offers not sorted
+        (3, 2, 'A', 2),
+        (3, 5, 'C', 1),
+        (3, 1, 'A', 1),
+        (3, 3, 'B', 1),
+        (3, 4, 'A', 3),
+
+    )
+    expected = polars_frame_function(
+        data=expected_data,
+        orient='row',
+        schema={
+            'match_id': pl.Int64,
+            'ptr_sequence_num': pl.Int64,
+            'CAN_LISTING_CTR_CD': pl.String,
+            'ptr_center_rank': pl.UInt32,
+        },
+    )
+
+    data = (
+        # match_id, ptr_sequence_num, CAN_LISTING_CTR_CD
+
+        # Only one offer on the match
+        (1, 1, 'A'),
+
+        # Multiple offers pre-sorted
+        (2, 1, 'A'),
+        (2, 2, 'A'),
+        (2, 3, 'B'),
+        (2, 4, 'A'),
+        (2, 5, 'C'),
+
+        # Multiple offers not sorted
+        (3, 2, 'A'),
+        (3, 5, 'C'),
+        (3, 1, 'A'),
+        (3, 3, 'B'),
+        (3, 4, 'A'),
+
+    )
+    df = polars_frame_function(
+        data=data,
+        orient='row',
+        schema={
+            'match_id': pl.Int64,
+            'ptr_sequence_num': pl.Int64,
+            'CAN_LISTING_CTR_CD': pl.String,
+        },
+    ).with_columns(
+        center_rank()
+        .alias('ptr_center_rank'),
+    )
+    assert_frame_equal(df, expected)
