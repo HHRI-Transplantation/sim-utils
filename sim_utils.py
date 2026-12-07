@@ -86,3 +86,32 @@ def haversine_NM(
             (don_lon_r - can_lon_r).truediv(2).sin().pow(2)
         ).sqrt().arcsin()
     )
+
+
+def center_number() -> pl.Expr:
+    return (
+        pl.col('CAN_LISTING_CTR_CD')
+        .is_first_distinct()
+        .cum_sum()
+        .over(
+            'match_id',
+            order_by=('match_id', 'ptr_sequence_num'),
+            descending=False,
+        )
+    )
+
+
+def center_rank() -> pl.Expr:
+    return (
+        pl.col('ptr_sequence_num')
+        .rank(method='ordinal')
+        .over('match_id', 'CAN_LISTING_CTR_CD')
+    )
+
+
+def offer_number() -> pl.Expr:
+    return (
+        pl.col('ptr_sequence_num')
+        .rank(method='ordinal')
+        .over('match_id')
+    )
